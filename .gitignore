@@ -1,0 +1,6 @@
+.DS_Store
+.venv/
+raw_usd/
+__pycache__/
+*.pyc
+node_modules/

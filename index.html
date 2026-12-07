@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UR5e Industrial Kitting Cell — NVIDIA SimReady Assets</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./css/app.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/three.module.min.js",
+    "three/addons/": "./vendor/three/"
+  }
+}
+</script>
+</head>
+<body>
+<header id="top">
+  <div class="brand"><b>UR5e Industrial Kitting Cell</b> <span class="dim">NVIDIA SimReady Assets · Conveyor-to-KLT</span></div>
+  <label class="ctl">Run <select id="runSel"></select></label>
+  <div class="toggles">
+    <button id="tSig" class="tog sig on" title="Show photo-eye laser beam, conveyor direction &amp; gripper indicator">Signals</button>
+    <button id="tSafe" class="tog safe" title="Show ISO 10218-2 safety light curtain &amp; guarded perimeter">Safety zone</button>
+    <button id="tReach" class="tog reach" title="Show UR5e 850 mm working envelope">Reach</button>
+    <a class="about" href="https://huggingface.co/datasets/nvidia/simready-assets" target="_blank" rel="noopener" title="NVIDIA SimReady Assets dataset (CC-BY-4.0)">SimReady Dataset</a>
+    <a class="about" href="https://github.com/sergiudanstan/simready-robot-cell#credits-and-licenses" target="_blank" rel="noopener" title="Asset attribution and licenses">Credits</a>
+    <label class="ctl slider">Explode <input id="explode" type="range" min="0" max="1" step="0.01" value="0"></label>
+  </div>
+</header>
+
+<div id="banner"><span id="bannerLabel" class="pill"></span><span id="bannerText"></span></div>
+
+<main>
+  <section id="viewport">
+    <canvas id="c3d"></canvas>
+    <div id="presets"></div>
+    <div id="hint">drag = rotate, right-drag = pan, wheel = zoom, click = part info</div>
+    <div id="legend">
+      <div><i class="sw typeA"></i>Type-A block → KLT tote</div>
+      <div><i class="sw typeB"></i>Type-B bushing → Blue crate</div>
+      <div><i class="sw sig"></i>Photo-eye / Signal ON</div>
+      <div><i class="sw safe"></i>Safety light curtain</div>
+      <div><i class="sw reach"></i>UR5e reach envelope</div>
+      <div><i class="sw fault"></i>Fault / E-Stop active</div>
+    </div>
+    <div id="hud"></div>
+    <div id="loading">Loading NVIDIA SimReady cell model ...</div>
+  </section>
+
+  <aside id="side">
+    <nav id="tabs">
+      <button data-tab="part" class="on">Part</button>
+      <button data-tab="io">I/O</button>
+      <button data-tab="plc">PLC</button>
+      <button data-tab="seq">Sequence</button>
+      <button data-tab="run">Run log</button>
+    </nav>
+    <div id="tab-part" class="tab on"><p class="dim">Click any SimReady fixture, robot link, or workpiece in the 3D cell to inspect its metadata and source asset.</p></div>
+    <div id="tab-io" class="tab"></div>
+    <div id="tab-plc" class="tab"></div>
+    <div id="tab-seq" class="tab"></div>
+    <div id="tab-run" class="tab"></div>
+  </aside>
+</main>
+
+<footer id="timeline">
+  <button id="play" title="Play / pause (space)">Play</button>
+  <button id="nextStep" title="Jump to the next sequence step">Next step</button>
+  <label class="ctl">Speed <select id="speed"><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option><option>4</option></select></label>
+  <input id="scrub" type="range" min="0" max="1000" value="0">
+  <span id="time" class="mono">0.00 s</span>
+  <span id="stepName" class="step"></span>
+</footer>
+
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>
