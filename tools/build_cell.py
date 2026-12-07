@@ -42,6 +42,15 @@ def make_mat(name: str, rgba, metallic: float = 0.0, roughness: float = 0.55, em
     return PBRMaterial(**kw)
 
 
+def vertical_cylinder(radius: float, height: float, center, mat: PBRMaterial, sections: int = 28) -> trimesh.Trimesh:
+    """Create a cylinder aligned vertically along +Y (Three.js up-axis)."""
+    m = trimesh.creation.cylinder(radius=radius, height=height, sections=sections)
+    m.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2.0, [1, 0, 0]))
+    m.apply_translation(center)
+    m.visual = trimesh.visual.TextureVisuals(material=mat)
+    return m
+
+
 def load_resized_image(path: Path, max_dim: int = 256, mode: str = "RGB") -> Image.Image | None:
     if not path or not path.exists():
         return None
@@ -421,10 +430,14 @@ def build_ur5e_into_scene(scene: trimesh.Scene, base_pos: list[float]):
     m_steel = make_mat("gripper_steel", [0.22, 0.24, 0.27, 1.0], metallic=0.75, roughness=0.32)
     m_pad = make_mat("gripper_pad", [0.10, 0.10, 0.11, 1.0], metallic=0.05, roughness=0.88)
 
-    # Pedestal riser bolted to packing table
-    ped = trimesh.creation.cylinder(radius=0.105, height=0.045, sections=32)
-    ped.apply_translation([base_pos[0], base_pos[1] - 0.0225, base_pos[2]])
-    ped.visual = trimesh.visual.TextureVisuals(material=m_steel)
+    # Vertical steel pedestal riser bolted flush to packing table top
+    ped = vertical_cylinder(
+        radius=0.108,
+        height=0.045,
+        center=[base_pos[0], base_pos[1] - 0.0225, base_pos[2]],
+        mat=m_steel,
+        sections=32,
+    )
     scene.add_geometry(ped, node_name="robot_ur5e__pedestal", geom_name="robot_pedestal")
 
     links = {
@@ -458,8 +471,8 @@ def build_ur5e_into_scene(scene: trimesh.Scene, base_pos: list[float]):
     g_body.visual = trimesh.visual.TextureVisuals(material=m_steel)
     scene.add_geometry(g_body, node_name="robot_ur5e__gripper_body", geom_name="gripper_body_g")
 
+    # Gripper collar: trimesh cylinder is already along +Z (tool approach axis)
     g_collar = trimesh.creation.cylinder(radius=0.036, height=0.022, sections=24)
-    g_collar.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, [1, 0, 0]))
     g_collar.apply_translation([0.0, 0.0, 0.011])
     g_collar.visual = trimesh.visual.TextureVisuals(material=m_blue)
     scene.add_geometry(g_collar, node_name="robot_ur5e__gripper_collar", geom_name="gripper_collar_g")
@@ -477,42 +490,71 @@ def build_ur5e_into_scene(scene: trimesh.Scene, base_pos: list[float]):
 
 
 def add_cell_peripherals(scene: trimesh.Scene, table_top_y: float, pick_pos: list[float]):
-    """Add 3-tier industrial stack light, photo-eye bracket, and cell floor mat."""
-    m_post = make_mat("stack_post", [0.22, 0.24, 0.26, 1.0], metallic=0.7, roughness=0.35)
-    m_g = make_mat("stack_green", [0.15, 0.55, 0.25, 1.0], metallic=0.05, roughness=0.25)
-    m_a = make_mat("stack_amber", [0.65, 0.45, 0.10, 1.0], metallic=0.05, roughness=0.25)
-    m_r = make_mat("stack_red", [0.65, 0.15, 0.15, 1.0], metallic=0.05, roughness=0.25)
-    m_sen = make_mat("sensor_body", [0.16, 0.18, 0.20, 1.0], metallic=0.4, roughness=0.4)
+    """Add vertical 3-tier industrial stack light bolted to table and floor-mounted photo-eye stanchion."""
+    m_post = make_mat("stack_post", [0.22, 0.24, 0.26, 1.0], metallic=0.72, roughness=0.32)
+    m_dark = make_mat("stack_collar", [0.10, 0.11, 0.12, 1.0], metallic=0.35, roughness=0.45)
+    m_g = make_mat("stack_green", [0.12, 0.42, 0.20, 1.0], metallic=0.05, roughness=0.22)
+    m_a = make_mat("stack_amber", [0.50, 0.36, 0.08, 1.0], metallic=0.05, roughness=0.22)
+    m_r = make_mat("stack_red", [0.48, 0.12, 0.12, 1.0], metallic=0.05, roughness=0.22)
+    m_sen = make_mat("sensor_body", [0.16, 0.18, 0.20, 1.0], metallic=0.45, roughness=0.38)
     m_lens = make_mat("sensor_lens", [0.12, 0.85, 0.42, 1.0], metallic=0.1, roughness=0.2)
 
-    # Stack light post on rear-right corner of packing table
+    # Vertical 3-tier industrial stack light bolted flush on rear-right corner of packing table
     sx, sz = 1.12, -0.30
-    post = trimesh.creation.cylinder(radius=0.014, height=0.52, sections=20)
-    post.apply_translation([sx, table_top_y + 0.26, sz])
-    post.visual = trimesh.visual.TextureVisuals(material=m_post)
+    flange = vertical_cylinder(0.044, 0.016, [sx, table_top_y + 0.008, sz], m_dark, sections=24)
+    scene.add_geometry(flange, node_name="stack_light__flange", geom_name="stack_flange_g")
+
+    post_h = 0.48
+    post = vertical_cylinder(0.014, post_h, [sx, table_top_y + 0.016 + post_h / 2.0, sz], m_post, sections=20)
     scene.add_geometry(post, node_name="stack_light__post", geom_name="stack_post_g")
 
-    for idx, (lname, mat) in enumerate([("green", m_g), ("amber", m_a), ("red", m_r)]):
-        seg = trimesh.creation.cylinder(radius=0.032, height=0.062, sections=24)
-        seg.apply_translation([sx, table_top_y + 0.55 + idx * 0.066, sz])
-        seg.visual = trimesh.visual.TextureVisuals(material=mat)
-        scene.add_geometry(seg, node_name=f"stack_light__{lname}", geom_name=f"stack_{lname}_g")
+    y_cur = table_top_y + 0.016 + post_h
+    collar = vertical_cylinder(0.036, 0.026, [sx, y_cur + 0.013, sz], m_dark, sections=28)
+    scene.add_geometry(collar, node_name="stack_light__collar", geom_name="stack_collar_g")
+    y_cur += 0.026
 
-    cap = trimesh.creation.cylinder(radius=0.034, height=0.016, sections=24)
-    cap.apply_translation([sx, table_top_y + 0.745, sz])
-    cap.visual = trimesh.visual.TextureVisuals(material=m_post)
+    # Standard industrial order bottom-to-top: Green -> Amber -> Red
+    for idx, (lname, mat) in enumerate([("green", m_g), ("amber", m_a), ("red", m_r)]):
+        seg_h = 0.064
+        seg = vertical_cylinder(0.033, seg_h, [sx, y_cur + seg_h / 2.0, sz], mat, sections=28)
+        scene.add_geometry(seg, node_name=f"stack_light__{lname}", geom_name=f"stack_{lname}_g")
+        y_cur += seg_h
+        ring = vertical_cylinder(0.0345, 0.006, [sx, y_cur + 0.003, sz], m_dark, sections=28)
+        scene.add_geometry(ring, node_name=f"stack_light__ring_{idx}", geom_name=f"stack_ring_{idx}_g")
+        y_cur += 0.006
+
+    cap = vertical_cylinder(0.034, 0.018, [sx, y_cur + 0.009, sz], m_dark, sections=28)
     scene.add_geometry(cap, node_name="stack_light__cap", geom_name="stack_cap_g")
 
-    # Photoelectric presence sensor bracket beside conveyor pick stop
+    # Floor-mounted vertical stanchion for optical presence sensor (-BG1) at conveyor pick stop
     px, py, pz = pick_pos
-    br = trimesh.creation.box(extents=[0.030, 0.120, 0.030])
-    br.apply_translation([px + 0.06, py + 0.02, pz + 0.26])
-    br.visual = trimesh.visual.TextureVisuals(material=m_sen)
-    scene.add_geometry(br, node_name="photo_eye__bracket", geom_name="photo_eye_br_g")
+    stand_x = px + 0.06
+    stand_z = pz + 0.50  # clear of conveyor outer rail, bolted to floor
+    stand_h = py + 0.075
 
-    lens = trimesh.creation.cylinder(radius=0.010, height=0.016, sections=16)
-    lens.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, [1, 0, 0]))
-    lens.apply_translation([px + 0.06, py + 0.055, pz + 0.24])
+    foot = trimesh.creation.box(extents=[0.11, 0.014, 0.11])
+    foot.apply_translation([stand_x, 0.007, stand_z])
+    foot.visual = trimesh.visual.TextureVisuals(material=m_dark)
+    scene.add_geometry(foot, node_name="photo_eye__foot", geom_name="photo_eye_foot_g")
+
+    stanchion = vertical_cylinder(0.016, stand_h, [stand_x, stand_h / 2.0, stand_z], m_post, sections=20)
+    scene.add_geometry(stanchion, node_name="photo_eye__stanchion", geom_name="photo_eye_stanchion_g")
+
+    arm_len = 0.26
+    arm = trimesh.creation.box(extents=[0.024, 0.024, arm_len])
+    arm.apply_translation([stand_x, py + 0.055, stand_z - arm_len / 2.0])
+    arm.visual = trimesh.visual.TextureVisuals(material=m_post)
+    scene.add_geometry(arm, node_name="photo_eye__arm", geom_name="photo_eye_arm_g")
+
+    head_z = stand_z - arm_len
+    head = trimesh.creation.box(extents=[0.032, 0.044, 0.032])
+    head.apply_translation([stand_x, py + 0.055, head_z])
+    head.visual = trimesh.visual.TextureVisuals(material=m_sen)
+    scene.add_geometry(head, node_name="photo_eye__bracket", geom_name="photo_eye_br_g")
+
+    # Lens cylinder aligned along Z (pointing toward -Z across conveyor pick zone)
+    lens = trimesh.creation.cylinder(radius=0.011, height=0.014, sections=16)
+    lens.apply_translation([stand_x, py + 0.055, head_z - 0.018])
     lens.visual = trimesh.visual.TextureVisuals(material=m_lens)
     scene.add_geometry(lens, node_name="photo_eye__lens", geom_name="photo_eye_lens_g")
 
@@ -610,8 +652,8 @@ def main():
         [crate_pos[0] + 0.03, crate_floor_y, crate_pos[2] + 0.05],
     ]
 
-    # 7. Euro Staging Pallet + extra blue crate on floor beside right end of table
-    pallet_pos = [1.82, 0.0, 0.02]
+    # 7. Euro Staging Pallet + extra blue crate on floor beside right end of table (clear of table legs)
+    pallet_pos = [1.94, 0.0, 0.02]
     add_mesh_group(scene, "pallet", pallet_meshes, pos=pallet_pos, rot_y_deg=90.0)
     add_mesh_group(
         scene,
@@ -631,7 +673,7 @@ def main():
     add_mesh_group(scene, "guard_fence_right2", guard_meshes, pos=(2.78, 0.0, 0.95), rot_y_deg=90.0, shared_geom_prefix="guard_shared")
 
     # 9. Metal Barrier Fence flanking the conveyor infeed
-    add_mesh_group(scene, "barrier_fence_left", barrier_meshes, pos=(-2.20, 0.0, 0.72), rot_y_deg=0.0)
+    add_mesh_group(scene, "barrier_fence_left", barrier_meshes, pos=(-2.30, 0.0, 0.78), rot_y_deg=0.0)
 
     # 10. Cell peripherals (stack light + photo-eye bracket)
     add_cell_peripherals(scene, table_top_y, pick_pos)

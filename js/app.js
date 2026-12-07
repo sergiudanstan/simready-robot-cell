@@ -444,9 +444,18 @@ function applyFrame() {
   });
 
   // 3. Update stack light emissive glow
-  if (stackMeshes.green) stackMeshes.green.material.emissive.setHex(f.io.Q0_3 ? 0x22c55e : 0x000000);
-  if (stackMeshes.amber) stackMeshes.amber.material.emissive.setHex(f.io.Q0_4 ? 0xf59e0b : 0x000000);
-  if (stackMeshes.red) stackMeshes.red.material.emissive.setHex(f.io.Q0_5 ? 0xef4444 : 0x000000);
+  if (stackMeshes.green) {
+    stackMeshes.green.material.emissive.setHex(f.io.Q0_3 ? 0x22c55e : 0x000000);
+    stackMeshes.green.material.emissiveIntensity = f.io.Q0_3 ? 1.8 : 0.0;
+  }
+  if (stackMeshes.amber) {
+    stackMeshes.amber.material.emissive.setHex(f.io.Q0_4 ? 0xf59e0b : 0x000000);
+    stackMeshes.amber.material.emissiveIntensity = f.io.Q0_4 ? 1.8 : 0.0;
+  }
+  if (stackMeshes.red) {
+    stackMeshes.red.material.emissive.setHex(f.io.Q0_5 ? 0xef4444 : 0x000000);
+    stackMeshes.red.material.emissiveIntensity = f.io.Q0_5 ? 1.8 : 0.0;
+  }
 
   // 4. Update Signals & Safety overlays
   if (photoBeamMesh) {
@@ -667,6 +676,63 @@ async function boot() {
       playBtn.textContent = "Pause";
       selectRun("nominal");
       resize();
+      window.__cellDebug = {
+        ready: true,
+        setState(opts = {}) {
+          if (opts.run) {
+            runSel.value = opts.run;
+            selectRun(opts.run);
+          }
+          if (opts.playing !== undefined) {
+            playing = !!opts.playing;
+            playBtn.textContent = playing ? "Pause" : "Play";
+          }
+          if (opts.time !== undefined) {
+            simTime = Math.max(0, Math.min(currentRun.duration, opts.time));
+          }
+          if (opts.camera) {
+            const c = layout.cameras.find((x) => x.id === opts.camera);
+            if (c) setCameraPreset(c);
+          }
+          if (opts.signals !== undefined) {
+            showSignals = !!opts.signals;
+            tSigBtn.classList.toggle("on", showSignals);
+            signalGroup.visible = showSignals;
+          }
+          if (opts.safety !== undefined) {
+            showSafety = !!opts.safety;
+            tSafeBtn.classList.toggle("on", showSafety);
+            safetyGroup.visible = showSafety;
+          }
+          if (opts.reach !== undefined) {
+            showReach = !!opts.reach;
+            tReachBtn.classList.toggle("on", showReach);
+            reachGroup.visible = showReach;
+          }
+          if (opts.explode !== undefined) {
+            explodeVal = opts.explode;
+            explodeEl.value = String(explodeVal);
+          }
+          if (opts.tab) {
+            const b = document.querySelector(`#tabs button[data-tab="${opts.tab}"]`);
+            if (b) b.click();
+          }
+          applyFrame();
+          renderer.render(scene, camera);
+        },
+        findStepTime(stepId, occurrence = 0) {
+          let seen = -1;
+          let prev = "";
+          for (const fr of currentRun.frames) {
+            if (fr.stepId === stepId && prev !== stepId) {
+              seen++;
+              if (seen === occurrence) return fr.t + 0.25;
+            }
+            prev = fr.stepId;
+          }
+          return 0;
+        },
+      };
     },
     undefined,
     (err) => {

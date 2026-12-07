@@ -15,11 +15,34 @@ assert.ok(fs.existsSync(glbPath), "assets/cell.glb must exist");
 assert.ok(fs.existsSync(layoutPath), "assets/layout.json must exist");
 
 const glbStat = fs.statSync(glbPath);
-const glbHeader = fs.readFileSync(glbPath).subarray(0, 4).toString("ascii");
+const glbBuf = fs.readFileSync(glbPath);
+const glbHeader = glbBuf.subarray(0, 4).toString("ascii");
 assert.equal(glbHeader, "glTF", "cell.glb must have valid glTF magic header");
 const mb = glbStat.size / (1024 * 1024);
 assert.ok(mb > 0.5 && mb < 25, `cell.glb size (${mb.toFixed(2)} MB) should be between 0.5 and 25 MB`);
-console.log(`PASS  assets/cell.glb valid glTF binary (${mb.toFixed(2)} MB)`);
+
+// Inspect glTF JSON bounds for vertical stack light, pedestal, and floor-anchored photo-eye
+const jsonLen = glbBuf.readUInt32LE(12);
+const gltfJson = JSON.parse(glbBuf.subarray(20, 20 + jsonLen).toString("utf8"));
+function getNodePosAccessorBounds(nodeName) {
+  const node = gltfJson.nodes.find((n) => n.name === nodeName);
+  assert.ok(node, `Missing glTF node ${nodeName}`);
+  const mesh = gltfJson.meshes[node.mesh];
+  const acc = gltfJson.accessors[mesh.primitives[0].attributes.POSITION];
+  return { min: acc.min, max: acc.max };
+}
+const postB = getNodePosAccessorBounds("stack_light__post");
+assert.ok(postB.max[1] - postB.min[1] > 0.40, "stack_light__post must be vertical (+Y)");
+assert.ok(postB.max[0] - postB.min[0] < 0.05, "stack_light__post X diameter must be slim");
+const pedB = getNodePosAccessorBounds("robot_ur5e__pedestal");
+assert.ok(Math.abs(pedB.max[1] - pedB.min[1] - 0.045) < 0.003, "robot pedestal must stand vertically (height 45 mm)");
+const gB = getNodePosAccessorBounds("stack_light__green");
+const aB = getNodePosAccessorBounds("stack_light__amber");
+const rB = getNodePosAccessorBounds("stack_light__red");
+assert.ok(gB.min[1] < aB.min[1] && aB.min[1] < rB.min[1], "stack light tiers must stack vertically green < amber < red");
+const footB = getNodePosAccessorBounds("photo_eye__foot");
+assert.ok(Math.abs(footB.min[1]) < 0.002, "photo_eye__foot must rest flush on floor (y=0)");
+console.log(`PASS  assets/cell.glb valid glTF binary (${mb.toFixed(2)} MB) + vertical stack light, pedestal & photo-eye stand`);
 
 const layout = JSON.parse(fs.readFileSync(layoutPath, "utf8"));
 assert.equal(layout.klt_slots.length, 4, "layout.json must define 4 KLT slots");
