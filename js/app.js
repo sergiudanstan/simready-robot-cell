@@ -165,6 +165,10 @@ function buildUR5eHierarchy(root, basePos) {
   const toMove = [];
   root.traverse((obj) => {
     if (!obj.name || !obj.name.startsWith("robot_ur5e__")) return;
+    if (obj.name.includes("__gripper_collar")) {
+      toMove.push(["gripper_body", obj]);
+      return;
+    }
     for (const key of Object.keys(buckets)) {
       if (obj.name.includes(`__${key}`)) {
         toMove.push([key, obj]);
@@ -237,14 +241,6 @@ function buildUR5eHierarchy(root, basePos) {
     obj.scale.set(1, 1, 1);
     parentMap[key].add(obj);
   }
-  // Attach gripper collar to gTool too
-  root.traverse((obj) => {
-    if (obj.name && obj.name.includes("__gripper_collar")) {
-      obj.position.set(0, 0, 0);
-      obj.rotation.set(0, 0, 0);
-      gTool.add(obj);
-    }
-  });
 
   ur5ePivots.j1 = gJ1;
   ur5ePivots.j2 = gJ2;
@@ -674,7 +670,8 @@ async function boot() {
     },
     undefined,
     (err) => {
-      loadingEl.textContent = `Failed to load assets/cell.glb: ${err}`;
+      console.error(err);
+      loadingEl.textContent = `Failed to load assets/cell.glb: ${err?.stack || err}`;
     }
   );
 
